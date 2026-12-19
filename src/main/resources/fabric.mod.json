@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "teamassist",
+  "version": "${version}",
+  "name": "TeamAssist",
+  "description": "Client-side teammate markers and coordinate sharing commands.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.example.teamassist.TeamAssistClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
