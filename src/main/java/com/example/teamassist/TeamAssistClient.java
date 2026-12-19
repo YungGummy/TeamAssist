@@ -1,18 +1,16 @@
-```java
+
 package com.example.teamassist;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.mojang.brigadier.arguments.StringArgumentType;
-
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.loader.api.FabricLoader;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.gui.Font;
@@ -57,124 +55,115 @@ public final class TeamAssistClient implements ClientModInitializer {
 
         ClientCommandRegistrationCallback.EVENT.register(
                 (dispatcher, registryAccess) ->
+                        dispatcher.register(
+                                ClientCommandManager.literal("teamassist")
 
-                dispatcher.register(
-                        ClientCommandManager.literal("teamassist")
+                                        .then(ClientCommandManager.literal("add")
+                                                .then(ClientCommandManager.argument(
+                                                        "username",
+                                                        StringArgumentType.word()
+                                                ).executes(ctx -> {
+                                                    String name =
+                                                            StringArgumentType.getString(
+                                                                    ctx, "username"
+                                                            );
 
-                        // ADD TEAMMATE
-                        .then(ClientCommandManager.literal("add")
-                                .then(ClientCommandManager.argument(
-                                        "username",
-                                        StringArgumentType.word()
-                                ).executes(ctx -> {
+                                                    if (contains(name)) {
+                                                        feedback("Player already added.");
+                                                    } else {
+                                                        TEAMMATES.add(name);
+                                                        saveTeam();
+                                                        feedback("Added " + name + "!");
+                                                    }
 
-                                    String name =
-                                            StringArgumentType.getString(
-                                                    ctx, "username"
-                                            );
+                                                    return 1;
+                                                }))
+                                        )
 
-                                    if (contains(name)) {
-                                        feedback("Player already added.");
-                                    } else {
-                                        TEAMMATES.add(name);
-                                        saveTeam();
-                                        feedback("Added " + name + "!");
-                                    }
+                                        .then(ClientCommandManager.literal("remove")
+                                                .then(ClientCommandManager.argument(
+                                                        "username",
+                                                        StringArgumentType.word()
+                                                ).executes(ctx -> {
+                                                    String name =
+                                                            StringArgumentType.getString(
+                                                                    ctx, "username"
+                                                            );
 
-                                    return 1;
-                                }))
+                                                    boolean removed =
+                                                            TEAMMATES.removeIf(
+                                                                    n -> n.equalsIgnoreCase(name)
+                                                            );
+
+                                                    if (removed) {
+                                                        saveTeam();
+                                                        feedback("Removed " + name + ".");
+                                                    } else {
+                                                        feedback("Player not found.");
+                                                    }
+
+                                                    return 1;
+                                                }))
+                                        )
+
+                                        .then(ClientCommandManager.literal("list")
+                                                .executes(ctx -> {
+                                                    if (TEAMMATES.isEmpty()) {
+                                                        feedback("Your team is empty.");
+                                                    } else {
+                                                        feedback("Team: " +
+                                                                String.join(", ", TEAMMATES));
+                                                    }
+
+                                                    return 1;
+                                                })
+                                        )
+
+                                        .then(ClientCommandManager.literal("cords")
+                                                .executes(ctx -> {
+
+                                                    if (MC.player == null ||
+                                                            MC.getConnection() == null) {
+                                                        feedback("You must be in a world.");
+                                                        return 1;
+                                                    }
+
+                                                    if (TEAMMATES.isEmpty()) {
+                                                        feedback("Your team is empty.");
+                                                        return 1;
+                                                    }
+
+                                                    int x = MC.player.blockPosition().getX();
+                                                    int y = MC.player.blockPosition().getY();
+                                                    int z = MC.player.blockPosition().getZ();
+
+                                                    String message =
+                                                            "My coordinates: X=" + x +
+                                                                    ", Y=" + y +
+                                                                    ", Z=" + z;
+
+                                                    int sent = 0;
+
+                                                    for (String teammate :
+                                                            List.copyOf(TEAMMATES)) {
+
+                                                        MC.getConnection().sendCommand(
+                                                                "msg " + teammate + " " + message
+                                                        );
+
+                                                        sent++;
+                                                    }
+
+                                                    feedback("Sent coordinates to " +
+                                                            sent + " teammate(s).");
+
+                                                    return 1;
+                                                })
+                                        )
                         )
-
-                        // REMOVE TEAMMATE
-                        .then(ClientCommandManager.literal("remove")
-                                .then(ClientCommandManager.argument(
-                                        "username",
-                                        StringArgumentType.word()
-                                ).executes(ctx -> {
-
-                                    String name =
-                                            StringArgumentType.getString(
-                                                    ctx, "username"
-                                            );
-
-                                    boolean removed =
-                                            TEAMMATES.removeIf(
-                                                    n -> n.equalsIgnoreCase(name)
-                                            );
-
-                                    if (removed) {
-                                        saveTeam();
-                                        feedback("Removed " + name + ".");
-                                    } else {
-                                        feedback("Player not found.");
-                                    }
-
-                                    return 1;
-                                }))
-                        )
-
-                        // LIST TEAMMATES
-                        .then(ClientCommandManager.literal("list")
-                                .executes(ctx -> {
-
-                                    if (TEAMMATES.isEmpty()) {
-                                        feedback("Your team is empty.");
-                                    } else {
-                                        feedback("Team: " +
-                                                String.join(", ", TEAMMATES));
-                                    }
-
-                                    return 1;
-                                })
-                        )
-
-                        // SHARE COORDINATES
-                        .then(ClientCommandManager.literal("cords")
-                                .executes(ctx -> {
-
-                                    if (MC.player == null ||
-                                            MC.getConnection() == null) {
-                                        feedback("You must be in a world.");
-                                        return 1;
-                                    }
-
-                                    if (TEAMMATES.isEmpty()) {
-                                        feedback("Your team is empty.");
-                                        return 1;
-                                    }
-
-                                    int x = MC.player.blockPosition().getX();
-                                    int y = MC.player.blockPosition().getY();
-                                    int z = MC.player.blockPosition().getZ();
-
-                                    String message =
-                                            "My coordinates: X=" + x +
-                                            ", Y=" + y +
-                                            ", Z=" + z;
-
-                                    int sent = 0;
-
-                                    for (String teammate :
-                                            List.copyOf(TEAMMATES)) {
-
-                                        MC.getConnection().sendCommand(
-                                                "msg " + teammate + " " + message
-                                        );
-
-                                        sent++;
-                                    }
-
-                                    feedback("Sent coordinates to " +
-                                            sent + " teammate(s).");
-
-                                    return 1;
-                                })
-                        )
-                )
         );
     }
 
-    // RENDER TEAMMATE ARROWS
     private static void renderMarkers(WorldRenderContext context) {
 
         if (MC.level == null || MC.player == null) {
@@ -183,11 +172,14 @@ public final class TeamAssistClient implements ClientModInitializer {
 
         var camera = MC.gameRenderer.getMainCamera();
 
-        // Updated Minecraft camera position method
         Vec3 cameraPos = camera.position();
 
         var matrices = context.matrices();
         var consumers = context.consumers();
+
+        if (consumers == null) {
+            return;
+        }
 
         String marker = "▼";
 
@@ -195,7 +187,6 @@ public final class TeamAssistClient implements ClientModInitializer {
 
         for (AbstractClientPlayer teammate : MC.level.players()) {
 
-            // Updated player name access
             String playerName = teammate.getName().getString();
 
             if (teammate == MC.player ||
@@ -238,7 +229,6 @@ public final class TeamAssistClient implements ClientModInitializer {
         }
     }
 
-    // CHAT FEEDBACK
     private static void feedback(String message) {
 
         if (MC.player != null) {
@@ -249,7 +239,6 @@ public final class TeamAssistClient implements ClientModInitializer {
         }
     }
 
-    // CHECK TEAMMATE
     private static boolean contains(String name) {
 
         return TEAMMATES.stream().anyMatch(
@@ -257,13 +246,11 @@ public final class TeamAssistClient implements ClientModInitializer {
         );
     }
 
-    // LOAD SAVED TEAM
     private static void loadTeam() {
 
         try {
 
             if (Files.exists(CONFIG)) {
-
                 try (Reader reader =
                              Files.newBufferedReader(CONFIG)) {
 
@@ -277,7 +264,6 @@ public final class TeamAssistClient implements ClientModInitializer {
             }
 
         } catch (Exception e) {
-
             System.err.println(
                     "[TeamAssist] Could not load team: " +
                             e.getMessage()
@@ -285,7 +271,6 @@ public final class TeamAssistClient implements ClientModInitializer {
         }
     }
 
-    // SAVE TEAM
     private static void saveTeam() {
 
         try {
@@ -299,9 +284,7 @@ public final class TeamAssistClient implements ClientModInitializer {
             }
 
         } catch (Exception e) {
-
             feedback("Could not save team: " + e.getMessage());
         }
     }
 }
-```
