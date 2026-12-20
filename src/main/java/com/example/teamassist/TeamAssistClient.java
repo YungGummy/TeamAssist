@@ -72,7 +72,7 @@ public final class TeamAssistClient implements ClientModInitializer {
                             }
                             List<String> names = MC.getConnection().getOnlinePlayers().stream()
                                 .map(PlayerInfo::getProfile)
-                                .map(profile -> profile.getName())
+                                .map(profile -> profile.name())
                                 .toList();
                             return SharedSuggestionProvider.suggest(names, builder);
                         })
@@ -146,7 +146,7 @@ public final class TeamAssistClient implements ClientModInitializer {
         } else if (MC.hasSingleplayerServer() && MC.getSingleplayerServer() != null) {
             identity = "singleplayer:" + MC.getSingleplayerServer().getWorldData().getLevelName();
         } else {
-            identity = "world:" + MC.level.dimension().location();
+            identity = "world:" + MC.level.dimension().identifier();
         }
 
         try {
